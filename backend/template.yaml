@@ -1,0 +1,144 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Ledgy AI Backend Infrastructure
+
+Parameters:
+  Environment:
+    Type: String
+    Default: dev
+    AllowedValues: [dev, staging, prod]
+
+Globals:
+  Function:
+    Runtime: nodejs18.x
+    Timeout: 30
+    MemorySize: 512
+    Environment:
+      Variables:
+        USERS_TABLE: !Ref UsersTable
+        ENVIRONMENT: !Ref Environment
+        CORS_ORIGIN: "*"
+
+Resources:
+  # DynamoDB Table for Users
+  UsersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub '${Environment}-ledgy-ai-users'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: userId
+          AttributeType: S
+        - AttributeName: email
+          AttributeType: S
+      KeySchema:
+        - AttributeName: userId
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: EmailIndex
+          KeySchema:
+            - AttributeName: email
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+      StreamSpecification:
+        StreamViewType: NEW_AND_OLD_IMAGES
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+
+  # Lambda Functions
+  CreateUserFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub '${Environment}-ledgy-ai-create-user'
+      CodeUri: src/functions/users/
+      Handler: create.handler
+      Events:
+        CreateUserAPI:
+          Type: Api
+          Properties:
+            RestApiId: !Ref LedgyAIAPI
+            Path: /users
+            Method: POST
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref UsersTable
+
+  GetUserFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub '${Environment}-ledgy-ai-get-user'
+      CodeUri: src/functions/users/
+      Handler: get.handler
+      Events:
+        GetUserAPI:
+          Type: Api
+          Properties:
+            RestApiId: !Ref LedgyAIAPI
+            Path: /users/{userId}
+            Method: GET
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref UsersTable
+
+  UpdateUserFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub '${Environment}-ledgy-ai-update-user'
+      CodeUri: src/functions/users/
+      Handler: update.handler
+      Events:
+        UpdateUserAPI:
+          Type: Api
+          Properties:
+            RestApiId: !Ref LedgyAIAPI
+            Path: /users/{userId}
+            Method: PUT
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref UsersTable
+
+  CheckUserExistsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub '${Environment}-ledgy-ai-check-user'
+      CodeUri: src/functions/users/
+      Handler: checkExists.handler
+      Events:
+        CheckUserAPI:
+          Type: Api
+          Properties:
+            RestApiId: !Ref LedgyAIAPI
+            Path: /users/check/{email}
+            Method: GET
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref UsersTable
+
+  # API Gateway
+  LedgyAIAPI:
+    Type: AWS::Serverless::Api
+    Properties:
+      Name: !Sub '${Environment}-ledgy-ai-api'
+      StageName: !Ref Environment
+      Cors:
+        AllowMethods: "'DELETE,GET,HEAD,OPTIONS,PATCH,POST,PUT'"
+        AllowHeaders: "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'"
+        AllowOrigin: "'*'"
+        MaxAge: "'600'"
+        AllowCredentials: false
+      Auth:
+        DefaultAuthorizer: AWS_IAM
+
+Outputs:
+  APIGatewayURL:
+    Description: API Gateway URL
+    Value: !Sub 'https://${LedgyAIAPI}.execute-api.${AWS::Region}.amazonaws.com/${Environment}'
+    Export:
+      Name: !Sub '${Environment}-ledgy-ai-api-url'
+  
+  UsersTableName:
+    Description: DynamoDB Users Table Name
+    Value: !Ref UsersTable
+    Export:
+      Name: !Sub '${Environment}-ledgy-ai-users-table'

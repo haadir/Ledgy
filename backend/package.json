@@ -1,0 +1,32 @@
+{
+  "name": "ledgy-ai-backend",
+  "version": "1.0.0",
+  "description": "Ledgy AI Backend Services",
+  "main": "src/index.js",
+  "scripts": {
+    "build": "sam build",
+    "deploy": "sam deploy --guided",
+    "deploy-dev": "sam deploy --parameter-overrides Environment=dev",
+    "deploy-prod": "sam deploy --parameter-overrides Environment=prod",
+    "local": "sam local start-api",
+    "test": "jest",
+    "lint": "eslint src/"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.600.0",
+    "@aws-sdk/lib-dynamodb": "^3.600.0",
+    "uuid": "^10.0.0"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "eslint": "^8.57.0"
+  },
+  "keywords": [
+    "aws",
+    "lambda",
+    "serverless",
+    "api"
+  ],
+  "author": "hrazzak",
+  "license": "MIT"
+}

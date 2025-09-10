@@ -1,0 +1,10 @@
+{
+  "name": "ledgy-ai-user-functions",
+  "version": "1.0.0",
+  "description": "User management Lambda functions",
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.600.0",
+    "@aws-sdk/lib-dynamodb": "^3.600.0",
+    "uuid": "^10.0.0"
+  }
+}
